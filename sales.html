@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="th">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>รายงานยอดขาย - ระบบจัดการร้านค้า</title>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sarabun:wght@400;500;600;700&display=swap"
+        rel="stylesheet">
+    <link rel="stylesheet" href="css/style.css">
+    <script src="js/data.js"></script>
+    <script src="js/auth.js"></script>
+    <script>
+        Auth.requireAuth();
+        if (!Auth.canAccess('sales')) {
+            window.location.href = 'dashboard.html';
+        }
+    </script>
+</head>
+
+<body>
+    <div class="app-container">
+        <!-- Sidebar -->
+        <aside class="sidebar">
+            <div class="logo">🛍️ <span>ShopManager</span></div>
+            <ul class="nav-menu">
+                <li class="nav-item"><a href="dashboard.html" class="nav-link"><span>📊</span> ภาพรวม</a></li>
+                <li class="nav-item role-link hidden" data-role="pos"><a href="pos.html"
+                        class="nav-link"><span>🛒</span> ขายสินค้า</a></li>
+                <li class="nav-item role-link hidden" data-role="products"><a href="products.html"
+                        class="nav-link"><span>📦</span> จัดการสินค้า</a></li>
+                <li class="nav-item role-link hidden" data-role="sales"><a href="sales.html"
+                        class="nav-link active"><span>💰</span> ยอดขาย</a></li>
+                <li class="nav-item role-link hidden" data-role="requisitions"><a href="requisitions.html"
+                        class="nav-link"><span>📝</span> เบิกสินค้า</a></li>
+                <li class="nav-item role-link hidden" data-role="approvals"><a href="approvals.html"
+                        class="nav-link"><span>✅</span> อนุมัติ</a></li>
+            </ul>
+            <div class="user-info">
+                <div class="user-avatar" id="user-initial">U</div>
+                <div class="user-details">
+                    <h4 id="user-name">User</h4><span class="user-role" id="user-role">Role</span>
+                </div>
+                <button onclick="Auth.logout()" class="btn btn-secondary"
+                    style="margin-left: auto; padding: 0.25rem 0.5rem; width: auto; font-size: 0.8rem;">ออก</button>
+            </div>
+        </aside>
+
+        <main class="main-content">
+            <header class="header">
+                <h1 class="page-title">รายงานยอดขาย</h1>
+                <div>
+                    <input type="date" id="filter-date" class="input-field" style="width: auto; padding: 0.5rem;">
+                </div>
+            </header>
+
+            <div class="grid" style="grid-template-columns: repeat(2, 1fr); margin-bottom: 2rem;">
+                <div class="card stat-card">
+                    <div class="stat-icon">💵</div>
+                    <div class="stat-details">
+                        <h3>ยอดขายรวม (วันที่เลือก)</h3>
+                        <p class="stat-value" id="daily-total">0.00 ฿</p>
+                    </div>
+                </div>
+                <div class="card stat-card">
+                    <div class="stat-icon">🧾</div>
+                    <div class="stat-details">
+                        <h3>จำนวนรายการ (วันที่เลือก)</h3>
+                        <p class="stat-value" id="daily-count">0</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="table-container">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>วัน-เวลา</th>
+                            <th>ผู้ขาย</th>
+                            <th>รายการสินค้า</th>
+                            <th>ยอดรวม</th>
+                        </tr>
+                    </thead>
+                    <tbody id="sales-list">
+                        <!-- JS Populated -->
+                    </tbody>
+                </table>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        function init() {
+            // User & Role Logic
+            const user = Auth.user;
+            if (user) {
+                document.getElementById('user-name').textContent = user.name;
+                document.getElementById('user-role').textContent = user.role.toUpperCase();
+                document.getElementById('user-initial').textContent = user.name.charAt(0).toUpperCase();
+
+                const check = (feature) => {
+                    if (user.role === 'owner') return true;
+                    const permissions = {
+                        'products': ['admin'],
+                        'pos': ['cashier'],
+                        'sales': ['admin'],
+                        'requisitions': ['admin', 'manager', 'cashier'],
+                        'approvals': ['admin', 'manager']
+                    };
+                    return permissions[feature] ? permissions[feature].includes(user.role) : false;
+                };
+
+                document.querySelectorAll('.role-link').forEach(el => {
+                    if (check(el.dataset.role)) el.classList.remove('hidden');
+                });
+            }
+
+            const dateInput = document.getElementById('filter-date');
+            dateInput.valueAsDate = new Date();
+            dateInput.addEventListener('change', render);
+
+            render();
+        }
+
+        function render() {
+            const dateInput = document.getElementById('filter-date').value;
+            const sales = DataManager.getSales();
+
+            // Filter by date (YYYY-MM-DD)
+            const filteredSales = sales.filter(s => s.date.startsWith(dateInput)).reverse();
+
+            const tbody = document.getElementById('sales-list');
+
+            if (filteredSales.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="4" style="text-align: center; color: var(--text-muted); padding: 2rem;">ไม่พบข้อมูลการขายในวันนี้</td></tr>';
+                document.getElementById('daily-total').textContent = '0.00 ฿';
+                document.getElementById('daily-count').textContent = '0';
+                return;
+            }
+
+            let total = 0;
+            tbody.innerHTML = filteredSales.map(s => {
+                total += s.total;
+                return `
+                <tr>
+                    <td>${new Date(s.date).toLocaleString('th-TH')}</td>
+                    <td>${s.cashierName || 'ไม่ระบุ'}</td>
+                    <td>
+                        <div style="font-size: 0.85rem; color: var(--text-muted);">
+                           ${s.items.map(i => `${i.name} (x${i.quantity})`).join(', ')}
+                        </div>
+                    </td>
+                    <td style="font-weight: 700; color: var(--success-color);">฿${s.total.toLocaleString()}</td>
+                </tr>
+            `}).join('');
+
+            document.getElementById('daily-total').textContent = `${total.toLocaleString()} ฿`;
+            document.getElementById('daily-count').textContent = filteredSales.length;
+        }
+
+        init();
+    </script>
+</body>
+
+</html>

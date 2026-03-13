@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="th">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>เข้าสู่ระบบ - ระบบจัดการร้านค้า</title>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sarabun:wght@400;500;600;700&display=swap"
+        rel="stylesheet">
+    <link rel="stylesheet" href="css/style.css">
+    <style>
+        body,
+        * {
+            font-family: 'Sarabun', 'Inter', sans-serif;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="auth-container">
+        <div class="auth-card">
+            <h1 class="auth-title">ยินดีต้อนรับ</h1>
+            <p class="auth-subtitle">เข้าสู่ระบบเพื่อจัดการร้านค้าของคุณ</p>
+
+            <form id="loginForm">
+                <div class="input-group">
+                    <label for="name">ชื่อ</label>
+                    <input type="text" id="name" class="input-field" placeholder="กรอกชื่อ" required>
+                </div>
+
+                <div class="input-group">
+                    <label for="password">รหัสผ่าน</label>
+                    <input type="password" id="password" class="input-field" placeholder="กรอกรหัสผ่าน" required>
+                </div>
+
+                <button type="submit" class="btn">เข้าสู่ระบบ</button>
+            </form>
+            <p id="error-msg" style="color: var(--danger-color); margin-top: 1rem; display: none;">
+                ชื่อหรือรหัสผ่านไม่ถูกต้อง</p>
+        </div>
+    </div>
+
+    <script src="js/data.js"></script>
+    <script src="js/auth.js"></script>
+    <script>
+        // Redirect if already logged in
+        if (Auth.user) {
+            window.location.href = 'dashboard.html';
+        }
+
+        document.getElementById('loginForm').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const name = document.getElementById('name').value;
+            const pass = document.getElementById('password').value;
+
+            if (Auth.login(name, pass)) {
+                window.location.href = 'dashboard.html';
+            } else {
+                const err = document.getElementById('error-msg');
+                err.style.display = 'block';
+                err.textContent = 'ข้อมูลไม่ถูกต้อง ลองใช้ Title / 123456';
+            }
+        });
+    </script>
+</body>
+
+</html>

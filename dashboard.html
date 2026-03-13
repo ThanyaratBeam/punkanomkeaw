@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="th">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>แดชบอร์ด - ระบบจัดการร้านค้า</title>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sarabun:wght@400;500;600;700&display=swap"
+        rel="stylesheet">
+    <link rel="stylesheet" href="css/style.css">
+    <script src="js/auth.js"></script>
+    <script>
+        // Guard
+        Auth.requireAuth();
+    </script>
+</head>
+
+<body>
+    <div class="app-container">
+        <!-- Sidebar -->
+        <aside class="sidebar">
+            <div class="logo">
+                🛍️ <span>ShopManager</span>
+            </div>
+
+            <ul class="nav-menu">
+                <li class="nav-item">
+                    <a href="dashboard.html" class="nav-link active">
+                        <span>📊</span> ภาพรวม
+                    </a>
+                </li>
+
+                <!-- Role-Specific Links injected by JS -->
+                <li class="nav-item role-link hidden" data-role="pos">
+                    <a href="pos.html" class="nav-link">
+                        <span>🛒</span> ขายสินค้า
+                    </a>
+                </li>
+
+                <li class="nav-item role-link hidden" data-role="products">
+                    <a href="products.html" class="nav-link">
+                        <span>📦</span> จัดการสินค้า
+                    </a>
+                </li>
+
+                <li class="nav-item role-link hidden" data-role="sales">
+                    <a href="sales.html" class="nav-link">
+                        <span>💰</span> รายงานยอดขาย
+                    </a>
+                </li>
+
+                <li class="nav-item role-link hidden" data-role="requisitions">
+                    <a href="requisitions.html" class="nav-link">
+                        <span>📝</span> เบิกสินค้า
+                    </a>
+                </li>
+
+                <li class="nav-item role-link hidden" data-role="approvals">
+                    <a href="approvals.html" class="nav-link">
+                        <span>✅</span> อนุมัติการเบิก
+                    </a>
+                </li>
+            </ul>
+
+            <div class="user-info">
+                <div class="user-avatar" id="user-initial">U</div>
+                <div class="user-details">
+                    <h4 id="user-name">User</h4>
+                    <span class="user-role" id="user-role">Role</span>
+                </div>
+                <button onclick="Auth.logout()" class="btn btn-secondary"
+                    style="margin-left: auto; padding: 0.25rem 0.5rem; width: auto; font-size: 0.8rem;">ออก</button>
+            </div>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <header class="header">
+                <div>
+                    <h1 class="page-title">ภาพรวมร้านค้า</h1>
+                    <p class="text-muted">ยินดีต้อนรับสู่ระบบบริหารจัดการร้าน</p>
+                </div>
+                <div class="header-actions">
+                    <span id="date-display" class="badge badge-primary"></span>
+                </div>
+            </header>
+
+            <div class="grid">
+                <!-- Stats Cards -->
+                <div class="card stat-card" id="stat-sales">
+                    <div class="stat-icon">💰</div>
+                    <div class="stat-details">
+                        <h3>ยอดขาย (วันนี้)</h3>
+                        <p class="stat-value" id="today-sales">0 บาท</p>
+                    </div>
+                </div>
+
+                <div class="card stat-card" id="stat-products">
+                    <div class="stat-icon">📦</div>
+                    <div class="stat-details">
+                        <h3>สินค้าทั้งหมด</h3>
+                        <p class="stat-value" id="total-products">0</p>
+                    </div>
+                </div>
+
+                <div class="card stat-card" id="stat-pending">
+                    <div class="stat-icon">⏳</div>
+                    <div class="stat-details">
+                        <h3>รอการอนุมัติ</h3>
+                        <p class="stat-value" id="pending-reqs">0</p>
+                    </div>
+                </div>
+
+                <div class="card stat-card" id="stat-users">
+                    <div class="stat-icon">👥</div>
+                    <div class="stat-details">
+                        <h3>เข้าใช้งานวันนี้</h3>
+                        <p class="stat-value" id="total-users">0</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Recent Activity / Low Stock Warning -->
+            <div class="grid" style="grid-template-columns: 2fr 1fr;">
+                <div class="card">
+                    <h3 style="margin-bottom: 1rem;">แจ้งเตือนสินค้าใกล้หมด</h3>
+                    <div class="table-container">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>สินค้า</th>
+                                    <th>คงเหลือ</th>
+                                    <th>สถานะ</th>
+                                </tr>
+                            </thead>
+                            <tbody id="low-stock-list">
+                                <!-- JS Populated -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <h3 style="margin-bottom: 1rem;">เมนูด่วน</h3>
+                    <div class="action-buttons" id="quick-actions">
+                        <!-- JS Populated based on role -->
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script src="js/data.js"></script>
+    <script>
+        function updateUI() {
+            const user = Auth.user;
+
+            // Sidebar
+            document.getElementById('user-name').textContent = user.name;
+            document.getElementById('user-role').textContent = user.role.toUpperCase(); // Show role in uppercase
+            document.getElementById('user-initial').textContent = user.name.charAt(0).toUpperCase();
+
+            // Permission Check Helper
+            const check = (feature) => {
+                if (user.role === 'owner') return true;
+                const permissions = {
+                    'products': ['admin'],
+                    'pos': ['cashier'],
+                    'sales': ['admin'],
+                    'requisitions': ['admin', 'manager', 'cashier'],
+                    'approvals': ['admin', 'manager']
+                };
+                return permissions[feature] ? permissions[feature].includes(user.role) : false;
+            };
+
+            document.querySelectorAll('.role-link').forEach(el => {
+                const role = el.dataset.role;
+                if (check(role)) {
+                    el.classList.remove('hidden');
+                }
+            });
+
+            // Populate Stats
+            const products = DataManager.getProducts();
+            const sales = DataManager.getSales();
+            const requisitions = DataManager.getRequisitions();
+            const users = DataManager.getUsers();
+
+            // Total Sales
+            const today = new Date().toISOString().split('T')[0];
+            const todaySales = sales
+                .filter(s => s.date.startsWith(today))
+                .reduce((sum, s) => sum + s.total, 0);
+            document.getElementById('today-sales').textContent = `${todaySales.toLocaleString()} บาท`;
+
+            // Total Products
+            document.getElementById('total-products').textContent = products.length;
+
+            // Pending Requisitions
+            const pending = requisitions.filter(r => r.status === 'pending').length;
+            document.getElementById('pending-reqs').textContent = pending;
+
+            // Active Users Today
+            // 'today' is already defined above for Sales
+            const todayStr = new Date().toISOString().split('T')[0];
+
+            // Ensure current user is marked active now (for immediate update without relogin)
+            const currentUserIndex = users.findIndex(u => u.id === user.id);
+            if (currentUserIndex !== -1 && (!users[currentUserIndex].lastLogin || !users[currentUserIndex].lastLogin.startsWith(todayStr))) {
+                users[currentUserIndex].lastLogin = new Date().toISOString();
+                localStorage.setItem('shop_users', JSON.stringify(users));
+            }
+
+            const activeUsers = users.filter(u => u.lastLogin && u.lastLogin.startsWith(todayStr)).length;
+            document.getElementById('total-users').textContent = activeUsers;
+
+            // Low Stock
+            const lowStock = products.filter(p => p.stock < 10);
+            const tbody = document.getElementById('low-stock-list');
+            tbody.innerHTML = lowStock.map(p => `
+                <tr>
+                    <td>${p.name}</td>
+                    <td style="color: ${p.stock < 5 ? 'var(--danger-color)' : 'var(--warning-color)'}">${p.stock}</td>
+                    <td><span class="badge badge-${p.stock < 5 ? 'danger' : 'warning'}">ใกล้หมด</span></td>
+                </tr>
+            `).join('') || '<tr><td colspan="3">คลังสินค้าปกติดี!</td></tr>';
+
+            // Quick Actions
+            const actions = document.getElementById('quick-actions');
+            let actionHtml = '';
+
+            if (check('pos')) actionHtml += `<a href="pos.html" class="btn" style="margin-bottom: 0.5rem">เริ่มขายสินค้า</a>`;
+            if (check('products')) actionHtml += `<a href="products.html" class="btn btn-secondary" style="margin-bottom: 0.5rem">จัดการสินค้า</a>`;
+            if (check('requisitions')) actionHtml += `<a href="requisitions.html" class="btn btn-secondary" style="margin-bottom: 0.5rem">เบิกสินค้า</a>`;
+
+            actions.innerHTML = actionHtml;
+
+            document.getElementById('date-display').textContent = new Date().toLocaleDateString('th-TH');
+        }
+
+        updateUI();
+    </script>
+</body>
+
+</html>

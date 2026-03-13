@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="th">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>จัดการสินค้า - ระบบจัดการร้านค้า</title>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sarabun:wght@400;500;600;700&display=swap"
+        rel="stylesheet">
+    <link rel="stylesheet" href="css/style.css">
+    <script src="js/data.js"></script>
+    <script src="js/auth.js"></script>
+    <script>
+        Auth.requireAuth();
+        if (!Auth.canAccess('products')) {
+            window.location.href = 'dashboard.html';
+        }
+    </script>
+</head>
+
+<body>
+    <div class="app-container">
+        <!-- Sidebar -->
+        <aside class="sidebar">
+            <div class="logo">🛍️ <span>ShopManager</span></div>
+            <ul class="nav-menu">
+                <li class="nav-item"><a href="dashboard.html" class="nav-link"><span>📊</span> ภาพรวม</a></li>
+                <li class="nav-item role-link hidden" data-role="pos"><a href="pos.html"
+                        class="nav-link"><span>🛒</span> ขายสินค้า</a></li>
+                <li class="nav-item role-link hidden" data-role="products"><a href="products.html"
+                        class="nav-link active"><span>📦</span> จัดการสินค้า</a></li>
+                <li class="nav-item role-link hidden" data-role="sales"><a href="sales.html"
+                        class="nav-link"><span>💰</span> ยอดขาย</a></li>
+                <li class="nav-item role-link hidden" data-role="requisitions"><a href="requisitions.html"
+                        class="nav-link"><span>📝</span> เบิกสินค้า</a></li>
+                <li class="nav-item role-link hidden" data-role="approvals"><a href="approvals.html"
+                        class="nav-link"><span>✅</span> อนุมัติ</a></li>
+            </ul>
+            <div class="user-info">
+                <div class="user-avatar" id="user-initial">U</div>
+                <div class="user-details">
+                    <h4 id="user-name">User</h4><span class="user-role" id="user-role">Role</span>
+                </div>
+                <button onclick="Auth.logout()" class="btn btn-secondary"
+                    style="margin-left: auto; padding: 0.25rem 0.5rem; width: auto; font-size: 0.8rem;">ออก</button>
+            </div>
+        </aside>
+
+        <main class="main-content">
+            <header class="header">
+                <h1 class="page-title">จัดการสินค้า</h1>
+                <button class="btn btn-primary" onclick="openModal()">+ เพิ่มสินค้า</button>
+            </header>
+
+            <div class="table-container">
+                <table id="product-table">
+                    <thead>
+                        <tr>
+                            <th>รูปภาพ</th>
+                            <th>ชื่อสินค้า</th>
+                            <th>หมวดหมู่</th>
+                            <th>ราคา</th>
+                            <th>คงเหลือ</th>
+                            <th>จัดการ</th>
+                        </tr>
+                    </thead>
+                    <tbody id="product-list">
+                        <!-- JS Populated -->
+                    </tbody>
+                </table>
+            </div>
+        </main>
+    </div>
+
+    <!-- Modal -->
+    <div class="modal" id="productModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>รายละเอียดสินค้า</h2>
+                <button class="close-modal" onclick="closeModal()">&times;</button>
+            </div>
+            <form id="productForm">
+                <input type="hidden" id="prod-id">
+                <div class="input-group">
+                    <label>ชื่อสินค้า</label>
+                    <input type="text" id="prod-name" class="input-field" required>
+                </div>
+                <div class="grid" style="grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 0;">
+                    <div class="input-group">
+                        <label>ราคา (บาท)</label>
+                        <input type="number" id="prod-price" class="input-field" min="0" step="0.01" required>
+                    </div>
+                    <div class="input-group">
+                        <label>จำนวน</label>
+                        <input type="number" id="prod-stock" class="input-field" min="0" required>
+                    </div>
+                </div>
+                <div class="input-group">
+                    <label>หมวดหมู่</label>
+                    <select id="prod-category" class="input-field">
+                        <option value="General">ทั่วไป</option>
+                        <option value="Beverage">เครื่องดื่ม</option>
+                        <option value="Food">อาหาร</option>
+                        <option value="Electronics">อิเล็กทรอนิกส์</option>
+                    </select>
+                </div>
+                <div class="input-group">
+                    <label>รูปภาพ</label>
+                    <div style="display: flex; gap: 1rem; align-items: flex-start;">
+                        <div style="flex: 1;">
+                            <input type="file" id="prod-image-file" class="input-field" accept="image/*"
+                                style="padding: 0.5rem;">
+                            <input type="text" id="prod-image" class="input-field" placeholder="หรือใส่ URL / Emoji"
+                                style="margin-top: 0.5rem;" oninput="updatePreviewFromText()">
+                        </div>
+                        <div id="image-preview-container"
+                            style="width: 80px; height: 80px; border: 1px solid var(--border-color); border-radius: 8px; display: flex; justify-content: center; align-items: center; background: var(--card-bg); overflow: hidden;">
+                            <span id="preview-placeholder" style="font-size: 2rem;">📦</span>
+                            <img id="preview-img" src=""
+                                style="width: 100%; height: 100%; object-fit: cover; display: none;">
+                        </div>
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-success">บันทึก</button>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        function render() {
+            const products = DataManager.getProducts();
+            const tbody = document.getElementById('product-list');
+
+            tbody.innerHTML = products.map(p => `
+                <tr>
+                    <td>
+                        ${p.image && (p.image.startsWith('data:image') || p.image.startsWith('http'))
+                    ? `<img src="${p.image}" style="width: 48px; height: 48px; object-fit: cover; border-radius: 0.5rem;">`
+                    : `<span style="font-size: 1.5rem;">${p.image || '📦'}</span>`}
+                    </td>
+
+                    <td>${p.name}</td>
+                    <td><span class="badge badge-secondary">${p.category}</span></td>
+                    <td>฿${p.price.toLocaleString()}</td>
+                    <td>
+                        <span class="badge badge-${p.stock < 10 ? 'danger' : 'success'}">${p.stock}</span>
+                    </td>
+                    <td>
+                        <button class="btn btn-secondary" style="padding: 0.25rem 0.5rem; font-size: 0.8rem;" onclick="editProduct(${p.id})">แก้ไข</button>
+                        <button class="btn btn-danger" style="padding: 0.25rem 0.5rem; font-size: 0.8rem;" onclick="deleteProduct(${p.id})">ลบ</button>
+                    </td>
+                </tr>
+            `).join('');
+
+            // Sidebar User Info & Role Links
+            const user = Auth.user;
+            if (user) {
+                document.getElementById('user-name').textContent = user.name;
+                document.getElementById('user-role').textContent = user.role.toUpperCase();
+                document.getElementById('user-initial').textContent = user.name.charAt(0).toUpperCase();
+
+                // Role link visibility
+                const check = (feature) => {
+                    if (user.role === 'owner') return true;
+                    const permissions = {
+                        'products': ['admin'],
+                        'pos': ['cashier'],
+                        'sales': ['admin'],
+                        'requisitions': ['admin', 'manager', 'cashier'],
+                        'approvals': ['admin', 'manager']
+                    };
+                    return permissions[feature] ? permissions[feature].includes(user.role) : false;
+                };
+
+                document.querySelectorAll('.role-link').forEach(el => {
+                    if (check(el.dataset.role)) el.classList.remove('hidden');
+                });
+            }
+        }
+
+        function openModal() {
+            document.getElementById('productForm').reset();
+            document.getElementById('prod-id').value = '';
+
+            // Reset preview
+            document.getElementById('prod-image').value = '';
+            document.getElementById('prod-image-file').value = '';
+            document.getElementById('preview-img').style.display = 'none';
+            document.getElementById('preview-placeholder').style.display = 'block';
+            document.getElementById('preview-placeholder').textContent = '📦';
+
+            document.getElementById('productModal').classList.add('active');
+        }
+
+        function closeModal() {
+            document.getElementById('productModal').classList.remove('active');
+        }
+
+        function editProduct(id) {
+            const product = DataManager.getProducts().find(p => p.id === id);
+            if (!product) return;
+
+            document.getElementById('prod-id').value = product.id;
+            document.getElementById('prod-name').value = product.name;
+            document.getElementById('prod-price').value = product.price;
+            document.getElementById('prod-stock').value = product.stock;
+            document.getElementById('prod-category').value = product.category;
+
+            // Handle Image Preview
+            const imgVal = product.image;
+            document.getElementById('prod-image').value = imgVal.startsWith('data:image') ? '' : imgVal;
+
+            const previewImg = document.getElementById('preview-img');
+            const previewPlaceholder = document.getElementById('preview-placeholder');
+
+            if (imgVal && (imgVal.startsWith('data:image') || imgVal.startsWith('http'))) {
+                previewImg.src = imgVal;
+                previewImg.style.display = 'block';
+                previewPlaceholder.style.display = 'none';
+            } else {
+                previewImg.style.display = 'none';
+                previewPlaceholder.style.display = 'block';
+                previewPlaceholder.textContent = imgVal || '📦';
+            }
+
+            document.getElementById('productModal').classList.add('active');
+        }
+
+        function deleteProduct(id) {
+            if (confirm('ยืนยันการลบสินค้า?')) {
+                DataManager.deleteProduct(id);
+                render();
+            }
+        }
+
+        document.getElementById('productForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+
+            let finalImage = document.getElementById('prod-image').value;
+            const fileInput = document.getElementById('prod-image-file');
+
+            if (fileInput.files && fileInput.files[0]) {
+                try {
+                    finalImage = await resizeImage(fileInput.files[0]);
+                } catch (err) {
+                    console.error("Image resize error", err);
+                }
+            } else {
+                // If no new file, but we're editing and have an existing image that was a file (base64)
+                // The text input is empty for base64 images in edit mode (see editProduct logic)
+                // But wait, if text input is empty, how do we know if we keep the old image?
+                // Solution: store original image in a hidden way or check if editing.
+                // Actually, if editing, we loaded `prod-image` with value if text, or empty if base64.
+                // This is tricky. Let's simplify:
+                // If editing, we need the original product ID to retrieve the old image if nothing changed.
+                const id = document.getElementById('prod-id').value;
+                if (id) {
+                    const oldProduct = DataManager.getProducts().find(p => p.id == id);
+                    if (oldProduct && !finalImage && !fileInput.files.length) {
+                        // Retain old image if no new input provided
+                        finalImage = oldProduct.image;
+                    }
+                }
+            }
+
+            const product = {
+                id: document.getElementById('prod-id').value ? parseInt(document.getElementById('prod-id').value) : null,
+                name: document.getElementById('prod-name').value,
+                price: parseFloat(document.getElementById('prod-price').value),
+                stock: parseInt(document.getElementById('prod-stock').value),
+                category: document.getElementById('prod-category').value,
+                image: finalImage || '📦' // Default emoji if nothing
+            };
+            DataManager.saveProduct(product);
+            closeModal();
+            render();
+        });
+
+        // Image Handling Scripts
+
+        function updatePreviewFromText() {
+            const val = document.getElementById('prod-image').value;
+            const previewImg = document.getElementById('preview-img');
+            const previewPlaceholder = document.getElementById('preview-placeholder');
+
+            if (val && (val.startsWith('http'))) {
+                previewImg.src = val;
+                previewImg.style.display = 'block';
+                previewPlaceholder.style.display = 'none';
+            } else {
+                previewImg.style.display = 'none';
+                previewPlaceholder.style.display = 'block';
+                previewPlaceholder.textContent = val || '📦';
+            }
+        }
+
+        document.getElementById('prod-image-file').addEventListener('change', function (e) {
+            if (this.files && this.files[0]) {
+                const reader = new FileReader();
+                reader.onload = function (e) {
+                    const previewImg = document.getElementById('preview-img');
+                    const previewPlaceholder = document.getElementById('preview-placeholder');
+                    previewImg.src = e.target.result;
+                    previewImg.style.display = 'block';
+                    previewPlaceholder.style.display = 'none';
+
+                    // Clear text input to avoid confusion
+                    document.getElementById('prod-image').value = '';
+                }
+                reader.readAsDataURL(this.files[0]);
+            }
+        });
+
+        function resizeImage(file) {
+            return new Promise((resolve, reject) => {
+                const maxWidth = 300; // Limit size
+                const maxHeight = 300;
+                const reader = new FileReader();
+                reader.readAsDataURL(file);
+                reader.onload = (event) => {
+                    const img = new Image();
+                    img.src = event.target.result;
+                    img.onload = () => {
+                        let width = img.width;
+                        let height = img.height;
+
+                        if (width > height) {
+                            if (width > maxWidth) {
+                                height *= maxWidth / width;
+                                width = maxWidth;
+                            }
+                        } else {
+                            if (height > maxHeight) {
+                                width *= maxHeight / height;
+                                height = maxHeight;
+                            }
+                        }
+
+                        const canvas = document.createElement('canvas');
+                        canvas.width = width;
+                        canvas.height = height;
+                        const ctx = canvas.getContext('2d');
+                        ctx.drawImage(img, 0, 0, width, height);
+                        resolve(canvas.toDataURL(file.type));
+                    };
+                    img.onerror = reject;
+                };
+                reader.onerror = reject;
+            });
+        }
+
+        render();
+    </script>
+</body>
+
+</html>

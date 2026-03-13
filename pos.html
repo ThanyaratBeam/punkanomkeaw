@@ -1,0 +1,560 @@
+<!DOCTYPE html>
+<html lang="th">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ขายสินค้า - ระบบจัดการร้านค้า</title>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sarabun:wght@400;500;600;700&display=swap"
+        rel="stylesheet">
+    <link rel="stylesheet" href="css/style.css">
+    <script src="js/data.js"></script>
+    <script src="js/auth.js"></script>
+    <script>
+        Auth.requireAuth();
+        if (!Auth.canAccess('pos')) {
+            window.location.href = 'dashboard.html';
+        }
+    </script>
+</head>
+
+<body>
+    <div class="app-container">
+        <!-- Sidebar -->
+        <aside class="sidebar">
+            <div class="logo">🛍️ <span>ShopManager</span></div>
+            <ul class="nav-menu">
+                <li class="nav-item"><a href="dashboard.html" class="nav-link"><span>📊</span> ภาพรวม</a></li>
+                <li class="nav-item role-link hidden" data-role="pos"><a href="pos.html"
+                        class="nav-link active"><span>🛒</span> ขายสินค้า</a></li>
+                <li class="nav-item role-link hidden" data-role="products"><a href="products.html"
+                        class="nav-link"><span>📦</span> จัดการสินค้า</a></li>
+                <li class="nav-item role-link hidden" data-role="sales"><a href="sales.html"
+                        class="nav-link"><span>💰</span> ยอดขาย</a></li>
+                <li class="nav-item role-link hidden" data-role="requisitions"><a href="requisitions.html"
+                        class="nav-link"><span>📝</span> เบิกสินค้า</a></li>
+                <li class="nav-item role-link hidden" data-role="approvals"><a href="approvals.html"
+                        class="nav-link"><span>✅</span> อนุมัติ</a></li>
+            </ul>
+            <div class="user-info">
+                <div class="user-avatar" id="user-initial">U</div>
+                <div class="user-details">
+                    <h4 id="user-name">User</h4><span class="user-role" id="user-role">Role</span>
+                </div>
+                <button onclick="Auth.logout()" class="btn btn-secondary"
+                    style="margin-left: auto; padding: 0.25rem 0.5rem; width: auto; font-size: 0.8rem;">ออก</button>
+            </div>
+        </aside>
+
+        <main class="main-content" style="padding: 1.5rem;">
+            <div class="pos-layout">
+                <!-- Product Grid -->
+                <div class="product-grid" id="product-grid">
+                    <!-- Products injected via JS -->
+                </div>
+
+                <!-- Cart -->
+                <div class="cart-panel">
+                    <div class="cart-header">
+                        <span>รายการสั่งซื้อ</span>
+                        <span id="cart-count" class="badge badge-primary">0 รายการ</span>
+                    </div>
+
+                    <div class="cart-items" id="cart-list">
+                        <!-- Cart Items injected via JS -->
+                        <div style="text-align: center; color: var(--text-muted); padding: 2rem;">
+                            รถเข็นว่างเปล่า
+                        </div>
+                    </div>
+
+                    <div class="cart-footer">
+                        <div class="total-row">
+                            <span>ยอดรวม</span>
+                            <span id="cart-total">0.00 ฿</span>
+                        </div>
+                        <button class="btn btn-success" style="padding: 1rem; font-size: 1.1rem;"
+                            onclick="checkout()">ชำระเงิน</button>
+                    </div>
+                </div>
+            </div>
+        </main>
+        <!-- Payment Modal -->
+        <div class="modal" id="paymentModal">
+            <div class="modal-content" style="max-width: 400px;">
+                <div class="modal-header">
+                    <h2>ชำระเงิน</h2>
+                    <button class="close-modal" onclick="closeModal('paymentModal')">&times;</button>
+                </div>
+                <div style="text-align: center; margin-bottom: 2rem;">
+                    <p style="color: var(--text-muted); margin-bottom: 0.5rem;">ยอดชำระทั้งหมด</p>
+                    <div id="pay-total" style="font-size: 2.5rem; font-weight: 700; color: var(--primary-color);">0.00 ฿
+                    </div>
+                </div>
+
+                <div style="margin-bottom: 1.5rem;">
+                    <label style="display: block; margin-bottom: 0.5rem; font-weight: 600;">วิธีการชำระเงิน</label>
+                    <div style="display: flex; gap: 1rem;">
+                        <label style="flex: 1; cursor: pointer;">
+                            <input type="radio" name="payment-method" value="cash" checked
+                                onchange="togglePaymentMethod()">
+                            <div class="method-card">💵 เงินสด</div>
+                        </label>
+                        <label style="flex: 1; cursor: pointer;">
+                            <input type="radio" name="payment-method" value="transfer" onchange="togglePaymentMethod()">
+                            <div class="method-card">🏦 โอนเงิน</div>
+                        </label>
+                    </div>
+                </div>
+
+                <div id="cash-section">
+                    <div class="input-group">
+                        <label>จำนวนเงินที่รับ</label>
+                        <input type="number" id="cash-received" class="input-field" placeholder="0.00"
+                            style="font-size: 1.2rem; text-align: right;" oninput="calcChange()">
+                    </div>
+                    <div
+                        style="display: flex; justify-content: space-between; align-items: center; margin-top: 1rem; padding: 1rem; background: var(--bg-color); border-radius: 0.5rem;">
+                        <span style="font-weight: 600;">เงินทอน</span>
+                        <span id="cash-change"
+                            style="font-size: 1.5rem; font-weight: 700; color: var(--success-color);">0.00 ฿</span>
+                    </div>
+
+                    <!-- Numpad -->
+                    <div class="numpad-grid">
+                        <button onclick="numpadInput('7')">7</button>
+                        <button onclick="numpadInput('8')">8</button>
+                        <button onclick="numpadInput('9')">9</button>
+                        <button onclick="numpadInput('1000')" class="quick-btn">฿1000</button>
+
+                        <button onclick="numpadInput('4')">4</button>
+                        <button onclick="numpadInput('5')">5</button>
+                        <button onclick="numpadInput('6')">6</button>
+                        <button onclick="numpadInput('500')" class="quick-btn">฿500</button>
+
+                        <button onclick="numpadInput('1')">1</button>
+                        <button onclick="numpadInput('2')">2</button>
+                        <button onclick="numpadInput('3')">3</button>
+                        <button onclick="numpadInput('100')" class="quick-btn">฿100</button>
+
+                        <button onclick="numpadInput('0')">0</button>
+                        <button onclick="numpadInput('.')">.</button>
+                        <button onclick="numpadClear()" class="clear-btn">C</button>
+                        <button onclick="numpadexact()" class="exact-btn">พอดี</button>
+                    </div>
+                </div>
+
+                <div id="transfer-section"
+                    style="display: none; text-align: center; padding: 1rem; background: var(--bg-color); border-radius: 0.5rem; margin-bottom: 1rem;">
+                    <p>กรุณาตรวจสอบยอดเงินโอนให้ถูกต้อง</p>
+                </div>
+
+                <button class="btn btn-success"
+                    style="width: 100%; margin-top: 1.5rem; font-size: 1.1rem; padding: 1rem;"
+                    onclick="confirmPayment()">ยืนยันการชำระเงิน</button>
+            </div>
+        </div>
+
+        <!-- Success Modal -->
+        <div class="modal" id="successModal">
+            <div class="modal-content" style="max-width: 350px; text-align: center;">
+                <div style="font-size: 4rem; margin-bottom: 1rem;">✅</div>
+                <h2 style="margin-bottom: 0.5rem;">ชำระเงินสำเร็จ!</h2>
+                <p style="color: var(--text-muted); margin-bottom: 2rem;" id="success-msg">ขอบคุณที่ใช้บริการ</p>
+
+                <button class="btn" style="width: 100%; margin-bottom: 0.75rem;" onclick="printReceipt()">🖨️
+                    พิมพ์ใบเสร็จ</button>
+                <button class="btn btn-secondary" style="width: 100%;"
+                    onclick="startNewOrder()">เริ่มรายการใหม่</button>
+            </div>
+        </div>
+
+        <!-- Hidden Receipt Area -->
+        <div id="receipt-print-area" style="display: none;"></div>
+
+        <style>
+            .method-card {
+                border: 1px solid var(--border-color);
+                padding: 1rem;
+                border-radius: 0.5rem;
+                text-align: center;
+                transition: all 0.2s;
+            }
+
+            input[type="radio"]:checked+.method-card {
+                border-color: var(--primary-color);
+                background: rgba(56, 124, 68, 0.1);
+                color: var(--primary-color);
+                font-weight: 600;
+            }
+
+            input[type="radio"] {
+                display: none;
+            }
+
+            @media print {
+                body * {
+                    visibility: hidden;
+                }
+
+                #receipt-print-area,
+                #receipt-print-area * {
+                    visibility: visible;
+                }
+
+                #receipt-print-area {
+                    position: absolute;
+                    left: 0;
+                    top: 0;
+                    width: 100%;
+                    display: block !important;
+                }
+            }
+
+            .numpad-grid {
+                display: grid;
+                grid-template-columns: repeat(4, 1fr);
+                gap: 0.5rem;
+                margin-top: 1rem;
+            }
+
+            .numpad-grid button {
+                padding: 1rem;
+                font-size: 1.25rem;
+                border: 1px solid var(--border-color);
+                border-radius: 0.5rem;
+                background: white;
+                cursor: pointer;
+                transition: background 0.1s;
+                font-weight: 600;
+            }
+
+            .numpad-grid button:active {
+                background: #f1f5f9;
+            }
+
+            .numpad-grid .quick-btn {
+                background: #eff6ff;
+                color: var(--primary-color);
+                font-size: 1rem;
+            }
+
+            .numpad-grid .clear-btn {
+                background: #fef2f2;
+                color: var(--danger-color);
+            }
+
+            .numpad-grid .exact-btn {
+                background: #f0fdf4;
+                color: var(--success-color);
+                font-size: 1rem;
+            }
+        </style>
+
+    </div>
+
+    <script>
+        // State
+        let cart = [];
+        let allProducts = [];
+
+        function init() {
+            // User Info & Role Links
+            const user = Auth.user;
+            if (user) {
+                document.getElementById('user-name').textContent = user.name;
+                document.getElementById('user-role').textContent = user.role.toUpperCase();
+                document.getElementById('user-initial').textContent = user.name.charAt(0).toUpperCase();
+
+                const check = (feature) => {
+                    if (user.role === 'owner') return true;
+                    const permissions = {
+                        'products': ['admin'],
+                        'pos': ['cashier'],
+                        'sales': ['admin'],
+                        'requisitions': ['admin', 'manager', 'cashier'],
+                        'approvals': ['admin', 'manager']
+                    };
+                    return permissions[feature] ? permissions[feature].includes(user.role) : false;
+                };
+
+                document.querySelectorAll('.role-link').forEach(el => {
+                    if (check(el.dataset.role)) el.classList.remove('hidden');
+                });
+            }
+
+            allProducts = DataManager.getProducts();
+            renderProducts();
+            renderCart();
+        }
+
+        function renderProducts() {
+            const grid = document.getElementById('product-grid');
+            grid.innerHTML = allProducts.map(p => `
+                <div class="product-card" onclick="addToCart(${p.id})">
+                    <div class="product-emoji">
+                        ${p.image && (p.image.startsWith('data:image') || p.image.startsWith('http'))
+                    ? `<img src="${p.image}" style="width: 64px; height: 64px; object-fit: cover; border-radius: 8px;">`
+                    : p.image}
+                    </div>
+                    <div class="product-name">${p.name}</div>
+                    <div class="product-price">฿${p.price.toLocaleString()}</div>
+                    <div style="font-size: 0.8rem; color: ${p.stock > 0 ? 'var(--text-muted)' : 'var(--danger-color)'}">
+                        ${p.stock > 0 ? `เหลือ: ${p.stock}` : 'สินค้าหมด'}
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function addToCart(productId) {
+            const product = allProducts.find(p => p.id === productId);
+            if (!product || product.stock <= 0) {
+                alert('สินค้าหมด!');
+                return;
+            }
+
+            const existingItem = cart.find(item => item.id === productId);
+            if (existingItem) {
+                if (existingItem.quantity < product.stock) {
+                    existingItem.quantity++;
+                } else {
+                    alert('สินค้าไม่พอ!');
+                }
+            } else {
+                cart.push({ ...product, quantity: 1 });
+            }
+            renderCart();
+        }
+
+        function decreaseQty(productId) {
+            const index = cart.findIndex(item => item.id === productId);
+            if (index !== -1) {
+                if (cart[index].quantity > 1) {
+                    cart[index].quantity--;
+                } else {
+                    cart.splice(index, 1);
+                }
+                renderCart();
+            }
+        }
+
+        function renderCart() {
+            const list = document.getElementById('cart-list');
+            const totalEl = document.getElementById('cart-total');
+            const countEl = document.getElementById('cart-count');
+
+            if (cart.length === 0) {
+                list.innerHTML = `<div style="text-align: center; color: var(--text-muted); padding: 2rem;">รถเข็นว่างเปล่า</div>`;
+                totalEl.textContent = '0.00 ฿';
+                countEl.textContent = '0 รายการ';
+                return;
+            }
+
+            let total = 0;
+            let count = 0;
+
+            list.innerHTML = cart.map(item => {
+                const itemTotal = item.price * item.quantity;
+                total += itemTotal;
+                count += item.quantity;
+                return `
+                <div class="cart-item">
+                    <div class="cart-item-info">
+                        <h4>${item.name}</h4>
+                        <div class="cart-item-price">฿${item.price.toLocaleString()} x ${item.quantity}</div>
+                    </div>
+                    <div class="cart-item-actions">
+                        <button class="qty-btn" onclick="decreaseQty(${item.id})">-</button>
+                        <span>${item.quantity}</span>
+                        <button class="qty-btn" onclick="addToCart(${item.id})">+</button>
+                    </div>
+                </div>
+            `}).join('');
+
+            totalEl.textContent = `${total.toLocaleString()} ฿`;
+            countEl.textContent = `${count} รายการ`;
+        }
+
+        // Checkout & Payment Logic
+        let currentTotal = 0;
+        let lastSale = null;
+
+        function checkout() {
+            if (cart.length === 0) {
+                alert('รถเข็นว่างเปล่า!');
+                return;
+            }
+
+            currentTotal = cart.reduce((sum, item) => sum + (item.price * item.quantity), 0);
+            document.getElementById('pay-total').textContent = `${currentTotal.toLocaleString()} ฿`;
+
+            // Reset Modal State
+            document.getElementById('cash-received').value = '';
+            document.getElementById('cash-change').textContent = '0.00 ฿';
+            document.querySelector('input[name="payment-method"][value="cash"]').checked = true;
+            togglePaymentMethod();
+
+            document.getElementById('paymentModal').classList.add('active');
+
+            // Focus input
+            setTimeout(() => document.getElementById('cash-received').focus(), 100);
+        }
+
+        function closeModal(id) {
+            document.getElementById(id).classList.remove('active');
+        }
+
+        function togglePaymentMethod() {
+            const method = document.querySelector('input[name="payment-method"]:checked').value;
+            if (method === 'cash') {
+                document.getElementById('cash-section').style.display = 'block';
+                document.getElementById('transfer-section').style.display = 'none';
+            } else {
+                document.getElementById('cash-section').style.display = 'none';
+                document.getElementById('transfer-section').style.display = 'block';
+            }
+        }
+
+        function calcChange() {
+            const received = parseFloat(document.getElementById('cash-received').value) || 0;
+            const change = received - currentTotal;
+            const el = document.getElementById('cash-change');
+            if (change >= 0) {
+                el.textContent = `${change.toLocaleString()} ฿`;
+                el.style.color = 'var(--success-color)';
+            } else {
+                el.textContent = `ขาด ${Math.abs(change).toLocaleString()} ฿`;
+                el.style.color = 'var(--danger-color)';
+            }
+        }
+
+        function confirmPayment() {
+            const method = document.querySelector('input[name="payment-method"]:checked').value;
+            let received = 0;
+            let change = 0;
+
+            if (method === 'cash') {
+                received = parseFloat(document.getElementById('cash-received').value) || 0;
+                if (received < currentTotal) {
+                    alert('จำนวนเงินไม่ครบ!');
+                    return;
+                }
+                change = received - currentTotal;
+            } else {
+                received = currentTotal; // Transfer assumes exact amount
+            }
+
+            const saleData = {
+                items: cart,
+                total: currentTotal,
+                paymentMethod: method,
+                received: received,
+                change: change,
+                cashierId: Auth.user.id,
+                cashierName: Auth.user.name
+            };
+
+            lastSale = DataManager.addSale(saleData);
+
+            closeModal('paymentModal');
+            document.getElementById('successModal').classList.add('active');
+        }
+
+        function startNewOrder() {
+            cart = [];
+            allProducts = DataManager.getProducts(); // Reload stock
+            renderProducts();
+            renderCart();
+            closeModal('successModal');
+        }
+
+        function printReceipt() {
+            if (!lastSale) return;
+
+            const date = new Date(lastSale.date).toLocaleString('th-TH');
+            const receiptHtml = `
+                <div style="font-family: 'Sarabun', sans-serif; max-width: 300px; margin: 0 auto; padding: 20px; text-align: center;">
+                    <h2 style="margin: 0 0 10px;">ShopManager</h2>
+                    <p style="margin: 0; font-size: 14px;">ใบเสร็จรับเงิน</p>
+                    <p style="margin: 0 0 15px; font-size: 12px; color: #666;">${date}</p>
+                    
+                    <div style="border-bottom: 1px dashed #000; margin-bottom: 10px;"></div>
+                    
+                    <table style="width: 100%; border-collapse: collapse; font-size: 14px; text-align: left;">
+                        ${lastSale.items.map(item => `
+                            <tr>
+                                <td style="padding: 4px 0;">${item.name} x${item.quantity}</td>
+                                <td style="text-align: right;">${(item.price * item.quantity).toLocaleString()}</td>
+                            </tr>
+                        `).join('')}
+                    </table>
+                    
+                    <div style="border-bottom: 1px dashed #000; margin: 10px 0;"></div>
+                    
+                    <div style="display: flex; justify-content: space-between; font-weight: bold; margin-bottom: 5px;">
+                        <span>ยอดรวม</span>
+                        <span>${lastSale.total.toLocaleString()}</span>
+                    </div>
+                    
+                    ${lastSale.paymentMethod === 'cash' ? `
+                    <div style="display: flex; justify-content: space-between; font-size: 14px;">
+                        <span>รับเงินสด</span>
+                        <span>${lastSale.received.toLocaleString()}</span>
+                    </div>
+                    <div style="display: flex; justify-content: space-between; font-size: 14px;">
+                        <span>เงินทอน</span>
+                        <span>${lastSale.change.toLocaleString()}</span>
+                    </div>
+                    ` : `
+                    <div style="display: flex; justify-content: space-between; font-size: 14px;">
+                        <span>ชำระโดย</span>
+                        <span>โอนเงิน</span>
+                    </div>
+                    `}
+                    
+                    <div style="border-bottom: 1px dashed #000; margin: 15px 0;"></div>
+                    
+                    <p style="font-size: 12px; margin: 0;">พนักงาน: ${lastSale.cashierName}</p>
+                    <p style="font-size: 12px; margin-top: 5px;">ขอบคุณที่ใช้บริการ</p>
+                </div>
+            `;
+
+            const printArea = document.getElementById('receipt-print-area');
+            printArea.innerHTML = receiptHtml;
+            window.print();
+        }
+
+        // Numpad Logic
+        function numpadInput(val) {
+            const input = document.getElementById('cash-received');
+
+            // Quick amount buttons (100, 500, 1000) - Just Add to existing or Replace?
+            // Usually cash bills are additive e.g. 500 + 100.
+            // Let's make it additive if it's a large number, or string concat for digits.
+
+            if (['100', '500', '1000'].includes(val)) {
+                // Treat as adding a bill
+                const current = parseFloat(input.value) || 0;
+                input.value = current + parseInt(val);
+            } else {
+                // String concatenation for digits
+                input.value = input.value + val;
+            }
+            calcChange();
+        }
+
+        function numpadClear() {
+            document.getElementById('cash-received').value = '';
+            calcChange();
+        }
+
+        function numpadexact() {
+            document.getElementById('cash-received').value = currentTotal;
+            calcChange();
+        }
+
+        init();
+    </script>
+</body>
+
+</html>

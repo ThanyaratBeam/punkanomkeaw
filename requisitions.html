@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="th">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>เบิกสินค้า - ระบบจัดการร้านค้า</title>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sarabun:wght@400;500;600;700&display=swap"
+        rel="stylesheet">
+    <link rel="stylesheet" href="css/style.css">
+    <script src="js/data.js"></script>
+    <script src="js/auth.js"></script>
+    <script>Auth.requireAuth();</script>
+</head>
+
+<body>
+    <div class="app-container">
+        <!-- Sidebar -->
+        <aside class="sidebar">
+            <div class="logo">🛍️ <span>ShopManager</span></div>
+            <ul class="nav-menu">
+                <li class="nav-item"><a href="dashboard.html" class="nav-link"><span>📊</span> ภาพรวม</a></li>
+                <li class="nav-item role-link hidden" data-role="pos"><a href="pos.html"
+                        class="nav-link"><span>🛒</span> ขายสินค้า</a></li>
+                <li class="nav-item role-link hidden" data-role="products"><a href="products.html"
+                        class="nav-link"><span>📦</span> จัดการสินค้า</a></li>
+                <li class="nav-item role-link hidden" data-role="sales"><a href="sales.html"
+                        class="nav-link"><span>💰</span> ยอดขาย</a></li>
+                <li class="nav-item role-link hidden" data-role="requisitions"><a href="requisitions.html"
+                        class="nav-link active"><span>📝</span> เบิกสินค้า</a></li>
+                <li class="nav-item role-link hidden" data-role="approvals"><a href="approvals.html"
+                        class="nav-link"><span>✅</span> อนุมัติ</a></li>
+            </ul>
+            <div class="user-info">
+                <div class="user-avatar" id="user-initial">U</div>
+                <div class="user-details">
+                    <h4 id="user-name">User</h4><span class="user-role" id="user-role">Role</span>
+                </div>
+                <button onclick="Auth.logout()" class="btn btn-secondary"
+                    style="margin-left: auto; padding: 0.25rem 0.5rem; width: auto; font-size: 0.8rem;">ออก</button>
+            </div>
+        </aside>
+
+        <main class="main-content">
+            <header class="header">
+                <h1 class="page-title">ประวัติการเบิกของฉัน</h1>
+                <button class="btn btn-primary" onclick="openModal()">+ ขอเบิกสินค้า</button>
+            </header>
+
+            <div style="margin-bottom: 2rem;">
+                <h3 style="margin-bottom: 1rem;">สินค้าในความดูแลของฉัน</h3>
+                <div class="table-container">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>รหัสสินค้า</th>
+                                <th>ชื่อสินค้า</th>
+                                <th>จำนวนที่ถือครอง</th>
+                            </tr>
+                        </thead>
+                        <tbody id="my-inventory">
+                            <!-- JS Populated -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="table-container">
+                <h3
+                    style="padding: 1rem; border-bottom: 1px solid var(--border-color); margin: 0; background: var(--bg-color);">
+                    ประวัติการเบิก</h3>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>วันที่</th>
+                            <th>รายการสินค้า</th>
+                            <th>เหตุผล</th>
+                            <th>สถานะ</th>
+                            <th>ผู้อนุมัติ</th>
+                        </tr>
+                    </thead>
+                    <tbody id="req-list">
+                        <!-- JS Populated -->
+                    </tbody>
+                </table>
+            </div>
+        </main>
+    </div>
+
+    <!-- Modal -->
+    <div class="modal" id="reqModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>ใบเบิกสินค้าใหม่</h2>
+                <button class="close-modal" onclick="closeModal()">&times;</button>
+            </div>
+            <form id="reqForm">
+                <div class="input-group">
+                    <label>เลือกสินค้า</label>
+                    <select id="req-product" class="input-field" required>
+                        <!-- Options injected -->
+                    </select>
+                </div>
+                <div class="input-group">
+                    <label>จำนวน</label>
+                    <input type="number" id="req-qty" class="input-field" min="1" value="1" required>
+                </div>
+                <div class="input-group">
+                    <label>เหตุผลการเบิก</label>
+                    <input type="text" id="req-reason" class="input-field"
+                        placeholder="เช่น เติมหน้าร้าน, ลูกค้าสั่งพิเศษ" required>
+                </div>
+                <button type="submit" class="btn btn-primary">ส่งคำขอเบิก</button>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        function init() {
+            // User & Role Logic
+            const user = Auth.user;
+            if (user) {
+                document.getElementById('user-name').textContent = user.name;
+                document.getElementById('user-role').textContent = user.role.toUpperCase();
+                document.getElementById('user-initial').textContent = user.name.charAt(0).toUpperCase();
+
+                const check = (feature) => {
+                    if (user.role === 'owner') return true;
+                    const permissions = {
+                        'products': ['admin'],
+                        'pos': ['cashier'],
+                        'sales': ['admin'],
+                        'requisitions': ['admin', 'manager', 'cashier'],
+                        'approvals': ['admin', 'manager']
+                    };
+                    return permissions[feature] ? permissions[feature].includes(user.role) : false;
+                };
+
+                document.querySelectorAll('.role-link').forEach(el => {
+                    if (check(el.dataset.role)) el.classList.remove('hidden');
+                });
+            }
+
+            render();
+            populateProducts();
+        }
+
+        function populateProducts() {
+            const products = DataManager.getProducts();
+            const select = document.getElementById('req-product');
+            select.innerHTML = products.map(p => `
+                <option value="${p.id}">${p.name} (คงเหลือ: ${p.stock})</option>
+            `).join('');
+        }
+
+        function render() {
+            // Render Requisition History
+            const reqs = DataManager.getRequisitions();
+            const myReqs = reqs.filter(r => r.requesterId === Auth.user.id).reverse();
+            const tbody = document.getElementById('req-list');
+
+            if (myReqs.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="5" style="text-align: center; color: var(--text-muted); padding: 2rem;">ไม่พบข้อมูลการเบิก</td></tr>';
+            } else {
+                const statusMap = {
+                    'pending': 'รออนุมัติ',
+                    'approved': 'อนุมัติแล้ว',
+                    'rejected': 'ถูกปฏิเสธ'
+                };
+
+                tbody.innerHTML = myReqs.map(r => `
+                    <tr>
+                        <td>${new Date(r.date).toLocaleDateString('th-TH')}</td>
+                        <td>${r.items.map(i => `${i.name} (x${i.quantity})`).join(', ')}</td>
+                        <td>${r.reason}</td>
+                        <td>
+                            <span class="badge badge-${r.status === 'approved' ? 'success' : (r.status === 'rejected' ? 'danger' : 'warning')}">
+                                ${statusMap[r.status] || r.status.toUpperCase()}
+                            </span>
+                        </td>
+                        <td>${r.approverName || '-'}</td>
+                    </tr>
+                `).join('');
+            }
+
+            // Render My Inventory
+            const inventory = DataManager.getUserInventory(Auth.user.id);
+            const invBody = document.getElementById('my-inventory');
+
+            if (inventory.length === 0) {
+                invBody.innerHTML = '<tr><td colspan="3" style="text-align: center; color: var(--text-muted); padding: 2rem;">คุณยังไม่มีสินค้าในความดูแล</td></tr>';
+            } else {
+                invBody.innerHTML = inventory.map(item => `
+                    <tr>
+                        <td>#${item.id}</td>
+                        <td>${item.name}</td>
+                        <td style="font-weight: 700; color: var(--primary-color);">${item.quantity}</td>
+                    </tr>
+                `).join('');
+            }
+        }
+
+        function openModal() {
+            document.getElementById('reqModal').classList.add('active');
+        }
+
+        function closeModal() {
+            document.getElementById('reqModal').classList.remove('active');
+        }
+
+        document.getElementById('reqForm').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const prodId = parseInt(document.getElementById('req-product').value);
+            const qty = parseInt(document.getElementById('req-qty').value);
+            const reason = document.getElementById('req-reason').value;
+
+            const products = DataManager.getProducts();
+            const product = products.find(p => p.id === prodId);
+
+            if (product) {
+                const reqData = {
+                    requesterId: Auth.user.id,
+                    requesterName: Auth.user.name,
+                    items: [{
+                        id: product.id,
+                        name: product.name,
+                        quantity: qty,
+                        price: product.price,
+                        unit: 'ชิ้น'
+                    }],
+                    reason: reason
+                };
+                DataManager.addRequisition(reqData);
+                closeModal();
+                render();
+            }
+        });
+
+        init();
+    </script>
+</body>
+
+</html>

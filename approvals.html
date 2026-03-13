@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="th">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>อนุมัติการเบิก - ระบบจัดการร้านค้า</title>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sarabun:wght@400;500;600;700&display=swap"
+        rel="stylesheet">
+    <link rel="stylesheet" href="css/style.css">
+    <script src="js/data.js"></script>
+    <script src="js/auth.js"></script>
+    <script>
+        Auth.requireAuth();
+        if (!Auth.canAccess('approvals')) {
+            window.location.href = 'dashboard.html';
+        }
+    </script>
+</head>
+
+<body>
+    <div class="app-container">
+        <!-- Sidebar -->
+        <aside class="sidebar">
+            <div class="logo">🛍️ <span>ShopManager</span></div>
+            <ul class="nav-menu">
+                <li class="nav-item"><a href="dashboard.html" class="nav-link"><span>📊</span> ภาพรวม</a></li>
+                <li class="nav-item role-link hidden" data-role="pos"><a href="pos.html"
+                        class="nav-link"><span>🛒</span> ขายสินค้า</a></li>
+                <li class="nav-item role-link hidden" data-role="products"><a href="products.html"
+                        class="nav-link"><span>📦</span> จัดการสินค้า</a></li>
+                <li class="nav-item role-link hidden" data-role="sales"><a href="sales.html"
+                        class="nav-link"><span>💰</span> ยอดขาย</a></li>
+                <li class="nav-item role-link hidden" data-role="requisitions"><a href="requisitions.html"
+                        class="nav-link"><span>📝</span> เบิกสินค้า</a></li>
+                <li class="nav-item role-link hidden" data-role="approvals"><a href="approvals.html"
+                        class="nav-link active"><span>✅</span> อนุมัติ</a></li>
+            </ul>
+            <div class="user-info">
+                <div class="user-avatar" id="user-initial">U</div>
+                <div class="user-details">
+                    <h4 id="user-name">User</h4><span class="user-role" id="user-role">Role</span>
+                </div>
+                <button onclick="Auth.logout()" class="btn btn-secondary"
+                    style="margin-left: auto; padding: 0.25rem 0.5rem; width: auto; font-size: 0.8rem;">ออก</button>
+            </div>
+        </aside>
+
+        <main class="main-content">
+            <header class="header">
+                <h1 class="page-title">รายการรออนุมัติ</h1>
+            </header>
+
+            <div class="table-container">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>ผู้ขอเบิก</th>
+                            <th>วันที่</th>
+                            <th>รายการสินค้า</th>
+                            <th>เหตุผล</th>
+                            <th>สถานะ</th>
+                            <th>จัดการ</th>
+                        </tr>
+                    </thead>
+                    <tbody id="approval-list">
+                        <!-- JS Populated -->
+                    </tbody>
+                </table>
+            </div>
+        </main>
+    </div>
+
+    <!-- Approval Modal -->
+    <div class="modal" id="approveModal">
+        <div class="modal-content" style="max-width: 400px;">
+            <div class="modal-header">
+                <h2>ยืนยันการอนุมัติ</h2>
+                <button class="close-modal" onclick="closeModal('approveModal')">&times;</button>
+            </div>
+
+            <div style="margin-bottom: 1.5rem;">
+                <div class="input-group">
+                    <label>ลงชื่อผู้อนุมัติ</label>
+                    <input type="text" id="signer-name" class="input-field" placeholder="ระบุชื่อผู้อนุมัติ"
+                        style="margin-bottom: 1rem;">
+                </div>
+
+                <div class="input-group">
+                    <label>ตำแหน่ง</label>
+                    <select id="signer-role" class="input-field">
+                        <option value="Admin">👑 Admin (แอดมิน)</option>
+                        <option value="Manager">👔 Manager (หัวหน้า)</option>
+                        <option value="General">👤 General (ทั่วไป)</option>
+                    </select>
+                </div>
+            </div>
+
+            <div style="display: flex; gap: 1rem;">
+                <button class="btn btn-secondary" style="flex: 1;" onclick="submitApproval('rejected')">ปฏิเสธ</button>
+                <button class="btn btn-success" style="flex: 1;" onclick="submitApproval('approved')">อนุมัติ</button>
+            </div>
+        </div>
+    </div>
+
+    <style>
+        .role-card {
+            border: 1px solid var(--border-color);
+            padding: 1rem;
+            border-radius: 0.5rem;
+            text-align: center;
+            transition: all 0.2s;
+        }
+
+        input[type="radio"]:checked+.role-card {
+            border-color: var(--primary-color);
+            background: rgba(56, 124, 68, 0.1);
+            color: var(--primary-color);
+            font-weight: 600;
+        }
+
+        input[type="radio"] {
+            display: none;
+        }
+
+        @media print {
+            body * {
+                visibility: hidden;
+            }
+
+            #print-area,
+            #print-area * {
+                visibility: visible;
+            }
+
+            #print-area {
+                position: absolute;
+                left: 0;
+                top: 0;
+                width: 100%;
+                display: block !important;
+            }
+
+            @page {
+                margin: 0;
+                size: auto;
+            }
+        }
+
+        /* Print Template Styles */
+        .print-container {
+            font-family: 'Sarabun', sans-serif;
+            padding: 40px;
+            max-width: 800px;
+            margin: 0 auto;
+            display: none;
+            /* Hidden by default */
+        }
+
+        @media print {
+            .print-container {
+                display: block;
+            }
+        }
+
+        .header-section {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 20px;
+        }
+
+        .header-section p {
+            margin: 2px 0;
+            font-size: 14px;
+        }
+
+        .doc-title {
+            text-align: right;
+        }
+
+        .doc-title h1 {
+            margin: 0;
+            font-size: 24px;
+        }
+
+        .info-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+
+        .box {
+            border: 1px solid #000;
+            padding: 10px;
+            font-size: 14px;
+            border-radius: 4px;
+        }
+
+        .bill-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 14px;
+            margin-bottom: 20px;
+        }
+
+        .bill-table th,
+        .bill-table td {
+            border: 1px solid #000;
+            padding: 8px;
+            text-align: center;
+        }
+
+        .bill-table th {
+            background: #f0f0f0;
+        }
+
+        .bill-table td:nth-child(2) {
+            text-align: left;
+        }
+
+        .bill-table td:last-child {
+            text-align: right;
+        }
+
+        .summary-label {
+            text-align: right;
+            padding-right: 10px;
+            font-weight: bold;
+        }
+
+        .summary-val {
+            text-align: right;
+        }
+
+        .grand-total {
+            font-size: 18px;
+            font-weight: bold;
+            background: #f0f0f0;
+        }
+
+        .signatures {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 50px;
+            gap: 20px;
+        }
+
+        .sig-box {
+            border: 1px solid #000;
+            padding: 20px;
+            text-align: center;
+            flex: 1;
+            font-size: 14px;
+        }
+
+        .sig-line {
+            border-bottom: 1px dotted #000;
+            margin: 20px 0;
+            height: 1px;
+        }
+    </style>
+
+    <div id="print-area"></div>
+
+    <script>
+        function init() {
+            // User & Role Logic
+            const user = Auth.user;
+            if (user) {
+                document.getElementById('user-name').textContent = user.name;
+                document.getElementById('user-role').textContent = user.role.toUpperCase();
+                document.getElementById('user-initial').textContent = user.name.charAt(0).toUpperCase();
+
+                const check = (feature) => {
+                    if (user.role === 'owner') return true;
+                    const permissions = {
+                        'products': ['admin'],
+                        'pos': ['cashier'],
+                        'sales': ['admin'],
+                        'requisitions': ['admin', 'manager', 'cashier'],
+                        'approvals': ['admin', 'manager']
+                    };
+                    return permissions[feature] ? permissions[feature].includes(user.role) : false;
+                };
+
+                document.querySelectorAll('.role-link').forEach(el => {
+                    if (check(el.dataset.role)) el.classList.remove('hidden');
+                });
+            }
+            render();
+        }
+
+        let currentReqId = null;
+
+        function render() {
+            const reqs = DataManager.getRequisitions();
+            // Sort: Pending first, then by date desc
+            const sortedReqs = [...reqs].sort((a, b) => {
+                if (a.status === 'pending' && b.status !== 'pending') return -1;
+                if (a.status !== 'pending' && b.status === 'pending') return 1;
+                return new Date(b.date) - new Date(a.date);
+            });
+
+            const tbody = document.getElementById('approval-list');
+
+            if (sortedReqs.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; color: var(--text-muted); padding: 2rem;">ไม่มีรายการ</td></tr>';
+                return;
+            }
+
+            const statusMap = {
+                'pending': '<span class="badge badge-warning">รออนุมัติ</span>',
+                'approved': '<span class="badge badge-success">อนุมัติแล้ว</span>',
+                'rejected': '<span class="badge badge-danger">ถูกปฏิเสธ</span>'
+            };
+
+            tbody.innerHTML = sortedReqs.map(r => `
+                <tr>
+                    <td>${r.requesterName || 'ไม่ระบุ'}</td>
+                    <td>${new Date(r.date).toLocaleDateString('th-TH')}</td>
+                    <td>${r.items.map(i => `${i.name} (x${i.quantity})`).join(', ')}</td>
+                    <td>${r.reason}</td>
+                    <td>${statusMap[r.status]}<br><small style="color:var(--text-muted)">${r.approverRole ? `โดย: ${r.approverRole}` : ''}</small></td>
+                    <td>
+                        ${r.status === 'pending' ?
+                    `<button class="btn btn-primary" style="padding: 0.25rem 0.5rem; width: auto;" onclick="openApprovalModal(${r.id})">ดำเนินการ</button>` :
+                    (r.status === 'approved' ? `<button class="btn btn-secondary" style="padding: 0.25rem 0.5rem; width: auto;" onclick="printRequisition(${r.id})">🖨️ พิมพ์</button>` : `<span style="color:var(--text-muted); font-size: 0.9rem;">${r.approverName}</span>`)
+                }
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        function openApprovalModal(id) {
+            currentReqId = id;
+            // Pre-fill with current user's name
+            document.getElementById('signer-name').value = Auth.user.name;
+            document.getElementById('approveModal').classList.add('active');
+        }
+
+        function closeModal(id) {
+            document.getElementById(id).classList.remove('active');
+            currentReqId = null;
+        }
+
+        function submitApproval(status) {
+            if (!currentReqId) return;
+
+            const name = document.getElementById('signer-name').value;
+            if (!name) {
+                alert('กรุณาระบุชื่อผู้อนุมัติ');
+                return;
+            }
+
+            const role = document.getElementById('signer-role').value;
+            const signerInfo = `${role} (${name})`;
+
+            DataManager.updateRequisitionStatus(currentReqId, status, Auth.user.id, signerInfo);
+            closeModal('approveModal');
+            render();
+        }
+
+        function printRequisition(id) {
+            const req = DataManager.getRequisitions().find(r => r.id === id);
+            if (!req) return;
+
+            const total = req.items.reduce((sum, item) => sum + ((item.price || 0) * item.quantity), 0);
+            const date = new Date(req.date).toLocaleDateString('th-TH');
+            const d = new Date(req.date);
+            const reqIdStr = `REQ-${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}-${String(req.id).slice(-4)}`;
+
+            const html = `
+                <div class="print-container">
+                    <div class="header-section">
+                        <div class="company-info">
+                            <h2 style="margin:0; color: #387c44;">🛍️ ShopManager Co., Ltd.</h2>
+                            <p>เลขที่ 999 ถนนดิจิทัล เขตไซเบอร์ กรุงเทพฯ 10110</p>
+                            <p>โทรศัพท์: 02-999-9999 Email: contact@shopmanager.com</p>
+                            <p>เลขประจำตัวผู้เสียภาษี: 0123456789000</p>
+                        </div>
+                        <div class="doc-title">
+                            <h1>ใบส่งของ / Delivery Note</h1>
+                            <p>(ต้นฉบับ / Original)</p>
+                        </div>
+                    </div>
+
+                    <div class="info-grid">
+                        <div class="box">
+                            <strong>ผู้เบิก / Customer</strong><br>
+                            ชื่อ: ${req.requesterName}<br>
+                            ID: #${req.requesterId}<br>
+                            วันที่เบิก: ${date}
+                        </div>
+                        <div class="box">
+                            <strong>เอกสาร / Document</strong><br>
+                            เลขที่: ${reqIdStr}<br>
+                            วันที่อนุมัติ: ${req.approvedDate ? new Date(req.approvedDate).toLocaleDateString('th-TH') : '-'}<br>
+                            ผู้อนุมัติ: ${req.approverRole || '-'}
+                        </div>
+                    </div>
+
+                    <table class="bill-table">
+                        <thead>
+                            <tr>
+                                <th style="width: 10%;">#</th>
+                                <th style="width: 40%;">รายการ (Description)</th>
+                                <th style="width: 10%;">จำนวน (Qty)</th>
+                                <th style="width: 10%;">หน่วย (Unit)</th>
+                                <th style="width: 15%;">ราคา/หน่วย</th>
+                                <th style="width: 15%;">จำนวนเงิน</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${req.items.map((item, index) => `
+                                <tr>
+                                    <td>${index + 1}</td>
+                                    <td style="text-align: left;">${item.name}</td>
+                                    <td>${item.quantity}</td>
+                                    <td>${item.unit || 'ชิ้น'}</td>
+                                    <td style="text-align: right;">${(item.price || 0).toLocaleString()}</td>
+                                    <td style="text-align: right;">${((item.price || 0) * item.quantity).toLocaleString()}</td>
+                                </tr>
+                            `).join('')}
+                        </tbody>
+                        <tfoot>
+                            <tr>
+                                <td colspan="4" style="border: none;"></td>
+                                <td class="summary-label">รวมเป็นเงิน</td>
+                                <td class="summary-val">${total.toLocaleString()}</td>
+                            </tr>
+                            <tr>
+                                <td colspan="4" style="border: none;"></td>
+                                <td class="summary-label">ภาษีมูลค่าเพิ่ม 7%</td>
+                                <td class="summary-val">${(total * 0.07).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                            </tr>
+                            <tr>
+                                <td colspan="4" style="border: none; text-align: left;">
+                                    <strong>หมายเหตุ:</strong> ${req.reason}
+                                </td>
+                                <td class="summary-label grand-total">จำนวนเงินรวมทั้งสิ้น</td>
+                                <td class="summary-val grand-total">${(total * 1.07).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                            </tr>
+                        </tfoot>
+                    </table>
+
+                    <div class="signatures">
+                        <div class="sig-box">
+                            <p>ผู้ขอเบิก / Requester</p>
+                            <div class="sig-line"></div>
+                            <p>(${req.requesterName})</p>
+                            <p>วันที่ ...../...../..........</p>
+                        </div>
+                        <div class="sig-box">
+                            <p>ผู้อนุมัติ / Approved By</p>
+                            <div class="sig-line"></div>
+                            <p>(${req.approverRole || '-'})</p>
+                            <p>วันที่ ...../...../..........</p>
+                        </div>
+                        <div class="sig-box">
+                            <p>ผู้รับของ / Receiver</p>
+                            <div class="sig-line"></div>
+                            <p>(............................................)</p>
+                            <p>วันที่ ...../...../..........</p>
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            document.getElementById('print-area').innerHTML = html;
+            window.print();
+        }
+
+        init();
+    </script>
+</body>
+
+</html>
